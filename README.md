@@ -136,7 +136,7 @@ ARM64 runners (`ubuntu-24.04-arm`) also work and skip QEMU entirely, but may not
 ## Caching
 
 - **Layer cache** (`cache-backend`): `gha` stores BuildKit layers in the GitHub Actions cache (10 GB per repo, free). `registry` pushes them to `ghcr.io/{repo}:buildcache`, which is often faster to restore but counts against GHCR storage for private packages. Cache errors never fail the build.
-- **Cache mounts** (`cache-mounts`): directories from `RUN --mount=type=cache` (e.g. the pnpm store) are saved to the Actions cache, keyed by the lockfile. This speeds up `pnpm install` when the lockfile changes. When it doesn't change, the cached install layer is reused and nothing new is saved.
+- **Cache mounts** (`cache-mounts`): directories from `RUN --mount=type=cache` (e.g. the pnpm store) are saved to the Actions cache, keyed by the lockfile. When the lockfile is unchanged, the install layer comes from the layer cache, so the action only checks that the key exists and skips restoring the mounts (no download, ~30 s saved). When it changed, the closest older store is restored so `pnpm install` only fetches new packages, and the updated store is saved.
 
 ## Pipeline steps
 

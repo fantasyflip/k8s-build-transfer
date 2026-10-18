@@ -149,7 +149,7 @@ app-repo/
 - In `mode: full`, the Docker build runs in the **background** while ingress steps execute. Each composite step is its own shell, so `wait <pid>` cannot be used across steps. The build writes its exit code to `$RUNNER_TEMP/docker-build.exit`, and the wait step polls for that file
 - `mode: build` / `mode: transfer` split the job so the build can run in parallel with consumer tests. `transfer` verifies that the image exists with `docker buildx imagetools inspect`
 - Layer cache: `type=gha` needs `crazy-max/ghaction-github-runtime` because `run:` steps don't get `ACTIONS_RUNTIME_TOKEN`. `registry` uses `ghcr.io/{repo}:buildcache`. Both use `ignore-error=true`
-- Cache mounts: `reproducible-containers/buildkit-cache-dance` + `actions/cache`, enabled automatically when the Dockerfile has `--mount=type=cache`
+- Cache mounts: `reproducible-containers/buildkit-cache-dance` + `actions/cache`, enabled automatically when the Dockerfile has `--mount=type=cache`. A `lookup-only` check skips restore/inject/extract on an exact key hit (unchanged lockfile, so the install layer is cached anyway). Restoring and injecting cost ~31 s on fmdb, which is pure overhead when the layer is cached. Keep `actions/cache` (restore + post-save) before `buildkit-cache-dance`: post steps run in reverse order, so extraction happens before the save
 - Docker `context: source`, so the app `.dockerignore` applies and infra/action files are excluded from the build context
 
 ### Sub-action resolution

@@ -163,9 +163,21 @@ runs:
         echo "Persist cache mounts: ${CACHE_MOUNTS}"
         echo "RT_CACHE_MOUNTS=${CACHE_MOUNTS}" >> $GITHUB_ENV
 
-    - name: Restore cache mounts
-      id: cache-mounts
+    # Key is the lockfile: an exact hit means dependencies are unchanged, so the
+    # install layer comes from the layer cache and the mounts would go unused.
+    # Check without downloading and skip restore/inject/extract in that case.
+    - name: Check cache mounts
+      id: cache-mounts-lookup
       if: inputs.mode != 'transfer' && env.RT_CACHE_MOUNTS == 'true'
+      uses: actions/cache/restore@v4
+      with:
+        path: buildkit-cache-mounts
+        key: buildkit-mounts-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('source/Dockerfile', 'source/**/pnpm-lock.yaml', 'source/**/package-lock.json', 'source/**/yarn.lock') }}
+        lookup-only: true
+
+    # Dependencies changed: restore the closest older store; the post step saves the new one
+    - name: Restore cache mounts
+      if: inputs.mode != 'transfer' && env.RT_CACHE_MOUNTS == 'true' && steps.cache-mounts-lookup.outputs.cache-hit != 'true'
       uses: actions/cache@v4
       with:
         path: buildkit-cache-mounts
@@ -173,14 +185,13 @@ runs:
         restore-keys: |
           buildkit-mounts-${{ runner.os }}-${{ runner.arch }}-
 
-    # Post step extracts the mounts after the build; skipped on an exact cache hit (nothing new to save)
+    # Post step extracts the mounts after the build, before the cache post step saves them
     - name: Inject cache mounts into BuildKit
-      if: inputs.mode != 'transfer' && env.RT_CACHE_MOUNTS == 'true'
+      if: inputs.mode != 'transfer' && env.RT_CACHE_MOUNTS == 'true' && steps.cache-mounts-lookup.outputs.cache-hit != 'true'
       uses: reproducible-containers/buildkit-cache-dance@v3.4.0
       with:
         dockerfile: source/Dockerfile
         cache-dir: buildkit-cache-mounts
-        skip-extraction: ${{ steps.cache-mounts.outputs.cache-hit }}
 
     - name: Build Docker image
       if: inputs.mode != 'transfer'
