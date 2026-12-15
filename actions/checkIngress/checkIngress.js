@@ -24,8 +24,14 @@ try {
 
     // Add host to environment variable
     const ingressContent = JSON.parse(fs.readFileSync(sourcePath, "utf8"));
-    const host = ingressContent.spec.rules[0].host;
+    const [host, ...otherHosts] = ingressContent.spec.rules.map((rule) => rule.host);
     fs.appendFileSync(process.env.GITHUB_ENV, `RT_NEW_HOST=${host}\n`);
+    // k8s-receive-apply reads a single [H=...] tag.
+    for (const other of otherHosts) {
+      console.log(
+        `::warning::New host ${other} needs a DNS record; only ${host} is set automatically`
+      );
+    }
   }
 } catch (error) {
   console.error(`Error: ${error}`);
